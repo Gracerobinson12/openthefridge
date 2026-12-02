@@ -79,6 +79,12 @@ export const PRIVACY: LegalDoc = {
   title: 'Privacy Policy',
   intro: `This policy explains what information ${L.appName} collects, why, who can see it, and the choices you have. In short: we collect only what the app needs to work, we don't sell your data, and we don't show ads.`,
   sections: [
+    { h: 'Service providers', p: [
+      'We use a few companies to run the app, and they process data only on our behalf: Supabase (database, sign-in and photo storage), Vercel (website hosting) and Resend (sending account emails), with servers in the United States, and, for the recipe helper, GreenPT (European Union) and Google (Gemini API).',
+      'If you import a recipe from a YouTube video, the video link is sent to Google\'s Gemini API so it can watch the video and write out the recipe. Text is handled differently: a TikTok video\'s public caption, notes you paste, and steps you ask us to rewrite are sent to GreenPT, an AI service running on renewable-powered servers in the European Union, with Google\'s Gemini API as an automatic backup. We don\'t send your name or email with any of it.',
+      'If you choose to post to TikTok, the content you post is sent to TikTok and handled under TikTok\'s privacy policy.',
+      'We may disclose information if the law requires it, or to protect the safety of people using the app.',
+    ] },
     { h: 'What we collect', p: [
       'Account details: your email address and password. Passwords are stored encrypted (hashed) by our sign-in provider; we can never see them.',
       'Profile: your username, display name, and, if you add them, a profile photo, short bio and TikTok handle.',

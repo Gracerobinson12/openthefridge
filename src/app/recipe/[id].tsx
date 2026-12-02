@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { platformName } from '../../components/ImportCard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import { Avatar, Button, Floating, Glass, IconButton, Input, Loading, Photo, T }
 import { REPORT_REASONS, useActionSheet } from '../../components/ActionSheet';
 import { confirm, notify } from '../../lib/dialog';
 import { hasBlockedWord, KIND_MESSAGE } from '../../lib/filter';
+import { parseServingsNumber, scaleQty } from '../../lib/scale';
 import type { Comment } from '../../lib/types';
 import { useApp, useData } from '../../lib/store';
 import { categoryStyle, colors, shadow } from '../../lib/theme';
@@ -30,6 +31,11 @@ export default function RecipeScreen() {
   const [photoIndex, setPhotoIndex] = useState(0);
 
   const mine = recipe && recipe.author_id === me?.id;
+  const baseServings = recipe ? parseServingsNumber(recipe.servings) : null;
+  const [servings, setServings] = useState<number | null>(null);
+  useEffect(() => { setServings(baseServings); }, [recipe?.id]);
+  const factor = servings && baseServings ? servings / baseServings : 1;
+
   useEffect(() => {
     if (!recipe) return;
     setSaved(recipe.saved);
@@ -104,6 +110,32 @@ export default function RecipeScreen() {
     reloadComments();
   }
 
+  async function saveScaled() {
+    if (!recipe || !baseServings || !servings || factor === 1) return;
+    const ok = await confirm(
+      `Save for ${servings} servings?`,
+      'This updates your recipe’s saved ingredient amounts. You can still edit it again afterward.',
+      'Save',
+    );
+    if (!ok) return;
+    try {
+      await api.updateRecipe(recipe.id, {
+        title: recipe.title,
+        category: recipe.category,
+        total_time: recipe.total_time,
+        servings: String(servings),
+        ingredients: recipe.ingredients.map((it) => ({ qty: scaleQty(it.qty, factor), name: it.name })),
+        steps: recipe.steps,
+        photos: recipe.photos,
+        is_public: recipe.is_public ?? true,
+      });
+      changed();
+      notify('Saved', `Updated to ${servings} servings.`);
+    } catch (e) {
+      notify('Couldn’t save', (e as Error).message);
+    }
+  }
+
   const photoH = 340;
   const pageW = Math.min(width, 560);
   const name = recipe.author.display_name || recipe.author.username;
@@ -161,13 +193,43 @@ export default function RecipeScreen() {
           ) : null}
 
           <Glass radius={18} strong style={{ flexDirection: 'row', paddingVertical: 10 }}>
-            {[[recipe.total_time || '–', 'TOTAL'], [recipe.servings || '–', 'SERVES'], [String(recipe.ingredients.length), 'INGREDIENTS']].map(([v, l], i) => (
-              <View key={l} style={{ flex: 1, alignItems: 'center', borderLeftWidth: i ? 1 : 0, borderLeftColor: colors.hairline }}>
-                <T w="heavy" size={17}>{v}</T>
-                <T w="semibold" size={11} color={colors.ink2} style={{ letterSpacing: 0.44 }}>{l}</T>
-              </View>
-            ))}
+            <View style={{ flex: 1, alignItems: 'center' }}>
+              <T w="heavy" size={17}>{recipe.total_time || '–'}</T>
+              <T w="semibold" size={11} color={colors.ink2} style={{ letterSpacing: 0.44 }}>TOTAL</T>
+            </View>
+            <View style={{ flex: 1.3, alignItems: 'center', borderLeftWidth: 1, borderLeftColor: colors.hairline }}>
+              {baseServings ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <Pressable onPress={() => setServings(Math.max(1, (servings ?? baseServings) - 1))} accessibilityLabel="Fewer servings" hitSlop={10}>
+                    <Icon name="left" size={14} color={colors.ink2} strokeWidth={2.4} />
+                  </Pressable>
+                  <T w="heavy" size={17}>{servings ?? baseServings}</T>
+                  <Pressable onPress={() => setServings((servings ?? baseServings) + 1)} accessibilityLabel="More servings" hitSlop={10}>
+                    <Icon name="right" size={14} color={colors.ink2} strokeWidth={2.4} />
+                  </Pressable>
+                </View>
+              ) : (
+                <T w="heavy" size={17}>{recipe.servings || '–'}</T>
+              )}
+              <T w="semibold" size={11} color={colors.ink2} style={{ letterSpacing: 0.44 }}>SERVES</T>
+            </View>
+            <View style={{ flex: 1, alignItems: 'center', borderLeftWidth: 1, borderLeftColor: colors.hairline }}>
+              <T w="heavy" size={17}>{recipe.ingredients.length}</T>
+              <T w="semibold" size={11} color={colors.ink2} style={{ letterSpacing: 0.44 }}>INGREDIENTS</T>
+            </View>
           </Glass>
+          {baseServings && factor !== 1 ? (
+            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16 }}>
+              <Pressable onPress={() => setServings(baseServings)} accessibilityRole="button">
+                <T size={12} color={colors.ink2}>Reset to original ({baseServings})</T>
+              </Pressable>
+              {mine ? (
+                <Pressable onPress={saveScaled} accessibilityRole="button">
+                  <T size={12} w="semibold" color={colors.accent}>Save for {servings} servings</T>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
 
           <View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: 'rgba(20,17,26,0.06)', borderRadius: 13, padding: 3 }}>
             {([['ing', 'Ingredients'], ['steps', 'Steps'], ['comments', `Comments${comments?.length ? ` ${comments.length}` : ''}`]] as const).map(([k, l]) => (
@@ -185,7 +247,7 @@ export default function RecipeScreen() {
                 {checked[i] ? <Icon name="check" size={14} color={colors.white} strokeWidth={3.2} /> : null}
               </View>
               <T size={15} style={{ flex: 1, textDecorationLine: checked[i] ? 'line-through' : 'none' }} color={checked[i] ? colors.ink3 : colors.ink}>{it.name}</T>
-              <T w="bold" size={15}>{it.qty}</T>
+              <T w="bold" size={15}>{scaleQty(it.qty, factor)}</T>
             </Pressable>
           ))}
 
@@ -235,11 +297,11 @@ export default function RecipeScreen() {
 
       <Floating bottom={Math.max(insets.bottom, 18)}>
         <Glass radius={34} strong style={{ height: 68, padding: 8, flexDirection: 'row', gap: 8, boxShadow: shadow.float }}>
-           <Button title="Share" icon="share" style={{ flex: 1, height: 52 }} onPress={() => router.push(`/share/${recipe.id}`)} />
-            {!mine ? (
-              <Button title={saved ? 'In your Tin' : 'Save to Tin'} icon="tin" variant="soft" style={{ flex: 1, height: 52 }}
-                onPress={() => { setSaved(!saved); api.setSaved(recipe.id, !saved).then(changed).catch(() => setSaved(saved)); }} />
-        ) : null}
+          <Button title="Share" icon="share" style={{ flex: 1, height: 52 }} onPress={() => router.push(`/share/${recipe.id}`)} />
+          {!mine ? (
+            <Button title={saved ? 'In your Tin' : 'Save to Tin'} icon="tin" variant="soft" style={{ flex: 1, height: 52 }}
+              onPress={() => { setSaved(!saved); api.setSaved(recipe.id, !saved).then(changed).catch(() => setSaved(saved)); }} />
+          ) : null}
         </Glass>
       </Floating>
     </View>

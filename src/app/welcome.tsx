@@ -82,7 +82,7 @@ export default function Welcome() {
           <Button title="Create an account" onPress={() => router.push({ pathname: '/sign-in', params: { mode: 'up' } })} />
           <Button title="Log in" variant="soft" onPress={() => router.push({ pathname: '/sign-in', params: { mode: 'in' } })} />
           <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 14, paddingTop: 6 }}>
-            {([['Terms', '/terms'], ['Privacy', '/privacy'], ['Guidelines', '/guidelines'], ['Help', '/support']] as const).map(([label, href]) => (
+            {([['About', '/about'],['Terms', '/terms'], ['Privacy', '/privacy'], ['Guidelines', '/guidelines'], ['Help', '/support']] as const).map(([label, href]) => (
               <Pressable key={label} onPress={() => router.push(href)} accessibilityRole="link" hitSlop={6}>
                 <T w="semibold" size={12} color={colors.ink3}>{label}</T>
               </Pressable>
