@@ -3,7 +3,7 @@ import { Stack, router, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SheetProvider } from '../components/ActionSheet';
 import { NotConnected } from '../components/NotConnected';
@@ -34,10 +34,17 @@ function Splash() {
 }
 
 export default function RootLayout() {
-  const [loaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold });
+  const [fontsLoaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold });
+  // On web, don't block rendering on JS-level font-readiness: the browser already
+  // handles custom fonts via @font-face and will swap Inter in once it's loaded.
+  // Safari's font-loading promise can hang indefinitely even after the font files
+  // have downloaded, which would otherwise freeze the entire app on a blank splash.
+  const loaded = Platform.OS === 'web' ? true : fontsLoaded;
+
   useEffect(() => {
     if (loaded) SplashScreen.hideAsync().catch(() => {});
   }, [loaded]);
+
   if (!loaded) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   if (!supabase && !DEMO_ALLOWED) return <NotConnected />;
 
